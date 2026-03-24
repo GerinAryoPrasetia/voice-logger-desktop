@@ -1,0 +1,14 @@
+{
+    "agents": [
+        "claude_code"
+    ],
+    "guidelines": true,
+    "packages": [
+        "laravel/fortify"
+    ],
+    "skills": [
+        "wayfinder-development",
+        "pest-testing",
+        "fortify-development"
+    ]
+}
