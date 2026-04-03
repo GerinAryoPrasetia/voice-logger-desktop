@@ -21,6 +21,18 @@ class DriveService
         }
 
         $drives = [];
+
+        if (PHP_OS_FAMILY === 'Windows') {
+            foreach (range('C', 'Z') as $letter) {
+                $path = $letter.':\\';
+                if (is_dir($path) && file_exists($path.'log_panggilan.csv')) {
+                    $drives[] = ['label' => "Drive {$letter}:", 'path' => $path];
+                }
+            }
+
+            return $drives;
+        }
+
         $searchPaths = ['/media', '/mnt', '/run/media'];
 
         foreach ($searchPaths as $basePath) {

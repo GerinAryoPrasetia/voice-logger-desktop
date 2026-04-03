@@ -1,0 +1,73 @@
+name: Build Windows EXE
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup PHP 8.4
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: sqlite3, pdo_sqlite, mbstring, openssl, fileinfo, bcmath
+          tools: composer:v2
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install Composer dependencies
+        run: composer install --no-interaction --prefer-dist --optimize-autoloader --no-dev
+
+      - name: Install NPM dependencies
+        run: npm install
+
+      - name: Copy .env for build
+        run: |
+          copy .env.example .env
+        shell: cmd
+
+      - name: Configure .env for production build
+        run: |
+          $env = Get-Content .env
+          $env = $env -replace 'APP_ENV=.*', 'APP_ENV=production'
+          $env = $env -replace 'APP_DEBUG=.*', 'APP_DEBUG=false'
+          $env = $env -replace 'NATIVEPHP_UPDATER_ENABLED=.*', 'NATIVEPHP_UPDATER_ENABLED=false'
+          $env | Set-Content .env
+        shell: powershell
+
+      - name: Generate app key
+        run: php artisan key:generate --force
+
+      - name: Run NativePHP install
+        run: php artisan native:install --no-interaction
+
+      - name: Set app version
+        id: version
+        run: |
+          $version = if ("${{ github.ref_name }}" -ne "") { "${{ github.ref_name }}" } else { "1.0.0" }
+          echo "APP_VERSION=$version" >> $env:GITHUB_ENV
+        shell: powershell
+
+      - name: Build Windows EXE
+        run: php artisan native:build win
+        env:
+          NATIVEPHP_APP_ID: com.voicelogger.app
+          NATIVEPHP_APP_VERSION: ${{ env.APP_VERSION }}
+
+      - name: Upload Windows installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: voice-logger-windows
+          path: dist/*.exe
+          if-no-files-found: error
